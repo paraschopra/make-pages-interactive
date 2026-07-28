@@ -22,8 +22,46 @@ User says any of:
 
 ---
 
+## Preflight — verify the target before starting or reusing a server
+
+This applies whenever **the user refers to a specific page** — by filename, by
+path, or by pointing at one page among several. Trigger on what the user
+named, *not* on what you end up passing to the scripts: a directory-mode
+invocation can still be naming one particular page the user cares about.
+
+Check the named file before doing anything else:
+```
+test -f "<path>" && echo OK || echo MISSING
+```
+If it reports `MISSING`, **stop**. Tell the user the resolved path you checked
+and that it isn't there. Do not inject, do not wrap, do not create
+`feedback/`, do not start **or reuse** a server, do not hand over a URL, do
+not set up a Monitor.
+
+**Then check the file behind the URL.** The URL you hand over is always the
+`.html`, which is not always the file the user named:
+- **HTML mode** — the named file *is* the URL target. The check above covers it.
+- **Markdown mode** — the user names `<name>.md` but the URL is
+  `<name>.html`. Preflight the `.md` first, run `mdwrap.py`, then confirm the
+  wrapper actually landed (`test -f "<name>.html"`) before handing over the
+  URL. On the server-reuse branch `mdwrap.py` may never run, so the wrapper
+  can be absent even when the `.md` is fine.
+
+Both checks are filename-scoped on purpose. The `/info` endpoint (step 3
+below) only reports the `artifact_dir` it's serving — a server serving the
+right directory will happily 404 a page that has since been renamed or
+deleted, and that 404 surfaces in the browser and the background server's
+stderr, never in chat.
+
+Directory targets with no specific page named need no extra check:
+`inject.py`, `mdwrap.py`, and `server.py` each bail with a message and a
+non-zero exit on a missing directory.
+
+---
+
 ## Setup flow — HTML pages
 
+0. **Preflight** (see above) if the user named a specific page.
 1. **Identify the target directory.** Usually the user's current working directory or a folder they named. If ambiguous, ask.
 2. **Inject the feedback tags** into every `*.html` in that directory:
    ```
@@ -34,7 +72,7 @@ User says any of:
    ```
    curl -s --max-time 2 http://localhost:5050/info
    ```
-   - JSON with `artifact_dir` matching this `<dir>` → reuse it, skip to step 5.
+   - JSON with `artifact_dir` matching this `<dir>` → the directory is already served, but re-run the preflight above before reusing it. A matching `artifact_dir` confirms the directory, not the page — skip to step 5 only once the named file (and, in markdown mode, its wrapper) has been re-verified.
    - JSON with a *different* `artifact_dir` → port is held by another exploration. Either ask the user to free it (`lsof -ti:5050 | xargs kill`) or use port 5051, 5052, … (try the next port; tell the user the URL).
    - No response → port 5050 is free.
 4. **Start the server in the background** via Bash with `run_in_background: true`:
@@ -55,6 +93,7 @@ User says any of:
 
 Markdown is the canonical artifact. You edit the `.md` directly; the HTML wrapper is a generated, marker-guarded view of it.
 
+0. **Preflight** (see above) if the user named a specific `.md` file. Re-check the `.html` wrapper too, per the Markdown-mode note above.
 1. **Identify the target.** Single `.md` file or a directory of `.md` files.
 2. **Generate the HTML wrapper(s)**:
    ```
@@ -119,6 +158,7 @@ To clear an entry early, POST the same `comment_id` with `message: null` or `""`
 ## On startup in a directory that already has feedback
 
 If you find `<dir>/feedback/inbox.jsonl` and `<dir>/feedback/history.json` and the skill has been invoked in this session:
+0. **Preflight** (see above) if the user is pointing at a specific page. This branch runs no setup script, so it's otherwise the easiest place for a stale URL to slip through unnoticed.
 1. Scan inbox for comment ids.
 2. Scan history's `changes[*].in_response_to` union — those are already processed.
 3. If unprocessed comments exist, tell the user the count and ask whether to process now.

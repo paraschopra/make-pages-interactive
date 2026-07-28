@@ -84,12 +84,13 @@ Inside any Claude Code session, say:
 
 Claude will:
 
-1. Inject the feedback library tags into every `*.html` in the current directory.
-2. Create `feedback/inbox.jsonl` and `feedback/history.json`.
-3. Pick a free port (5050 by default, falls back if taken).
-4. Start the server in the background.
-5. Tell you the URL to open.
-6. Start monitoring the inbox so any comment you leave gets picked up immediately.
+1. If you named a specific page, verify it still exists before touching anything.
+2. Inject the feedback library tags into every `*.html` in the current directory.
+3. Create `feedback/inbox.jsonl` and `feedback/history.json`.
+4. Pick a free port (5050 by default, falls back if taken).
+5. Start the server in the background.
+6. Tell you the URL to open.
+7. Start monitoring the inbox so any comment you leave gets picked up immediately.
 
 Open the URL. Comment away. Claude edits the page in response.
 
@@ -113,9 +114,10 @@ Say:
 
 Claude will:
 
-1. Run `scripts/mdwrap.py` on the directory (or single `.md` file), generating a thin HTML wrapper for each `.md`. The wrapper fetches and renders the markdown via `marked.js`, then boots `feedback.js`.
-2. Create `feedback/inbox.jsonl` and `feedback/history.json`.
-3. Start the server and tell you the URL.
+1. If you named a specific `.md` file, verify it (and its HTML wrapper, once generated) exist before handing you a URL.
+2. Run `scripts/mdwrap.py` on the directory (or single `.md` file), generating a thin HTML wrapper for each `.md`. The wrapper fetches and renders the markdown via `marked.js`, then boots `feedback.js`.
+3. Create `feedback/inbox.jsonl` and `feedback/history.json`.
+4. Start the server and tell you the URL.
 
 **The `.md` file is the canonical artifact.** Claude edits it directly in response to comments. The `.md` on disk is the export — just open or copy it when you're done.
 
